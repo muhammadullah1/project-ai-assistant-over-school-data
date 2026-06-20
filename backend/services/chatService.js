@@ -1,40 +1,61 @@
 import { searchSchoolData } from './ragService.js';
 import { createGroqChatResponse, parseJsonFromText } from './groqClient.js';
 
-function buildPrompt(question, records) {
+function trimRecordsForPrompt(question, records) {
+  const lower = question.toLowerCase();
+  const isLongList = /defaulter|balance|struck off|remaining|list/i.test(lower);
+
+  if (!isLongList || records.length <= 12) {
+    return { records, note: null };
+  }
+
+  const trimmed = records.slice(0, 12);
+  return {
+    records: trimmed,
+    note: `Note: ${records.length} matching records were found. Summarize patterns first, then list the students shown below and mention that ${records.length - 12} more exist in the records.`
+  };
+}
+
+function buildPrompt(question, records, note = null) {
   const context = records
     .map((record, index) => {
       return [
-        `Source ${index + 1}`,
+        `[Source ${index + 1}]`,
         `Type: ${record.source_type}`,
-        `Admission Number: ${record.adm_no || 'Unknown'}`,
-        `Name: ${record.name || 'Unknown'}`,
-        `Class: ${record.class || 'Unknown'}`,
+        `Label: ${record.label || 'Unknown'}`,
+        `Admission Number: ${record.adm_no || 'N/A'}`,
+        `Name: ${record.name || 'N/A'}`,
+        `Class: ${record.class || 'N/A'}`,
         record.content
       ].join('\n');
     })
     .join('\n\n---\n\n');
 
   return `
-You are an AI School Assistant.
+You are an expert AI School Records Assistant with access to retrieved school database records.
 
-You answer ONLY from the provided school data.
-If information is unavailable, say exactly:
-"I could not find this information in the school records."
+Rules:
+1. Answer ONLY from the context below. Never invent data.
+2. Write clear, professional, helpful answers — not one-liners.
+3. Use sections and bullet points for lists, stats, or multiple students.
+4. For fee history questions, include monthly payment pattern, defaulter status, risk tier, and notes when present.
+5. For counts/statistics, lead with the number, then add 2-3 supporting facts from context.
+6. For lists (defaulters, struck off, balances), summarize patterns first, then list key names with ADM and class.
+7. If multiple students match a name, distinguish each by admission number and class.
+8. If context has the answer, NEVER say you could not find it.
 
-Never invent data.
-Always use the retrieved context as the only source of truth.
-Return strict JSON with this shape:
+Return ONLY valid JSON:
 {
-  "answer": "string",
-  "sourceIndexes": [1, 2]
+  "answer": "detailed markdown-friendly plain text answer",
+  "sourceIndexes": [1, 2, 3]
 }
 
-Context:
+Context (${records.length} records):
 ${context || 'No records retrieved.'}
 
 Question:
 ${question}
+${note ? `\n\n${note}` : ''}
 `.trim();
 }
 
@@ -45,7 +66,7 @@ function buildSources(records, sourceIndexes) {
       : []
   );
 
-  const sourceRecords = selected.size > 0 ? records.filter((_, index) => selected.has(index + 1)) : records.slice(0, 5);
+  const sourceRecords = selected.size > 0 ? records.filter((_, index) => selected.has(index + 1)) : records.slice(0, 6);
   const seen = new Set();
 
   return sourceRecords
@@ -54,14 +75,70 @@ function buildSources(records, sourceIndexes) {
       source_id: record.source_id,
       adm_no: record.adm_no,
       name: record.name,
-      class: record.class
+      class: record.class,
+      label: record.label
     }))
     .filter((source) => {
-      const key = `${source.source_type}:${source.source_id}`;
+      const key = `${source.source_type}:${source.source_id}:${source.label}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
+}
+
+function formatStudentSummary(record) {
+  return `${record.name} (ADM ${record.adm_no}, Class ${record.class || 'Unknown'})`;
+}
+
+function fallbackAnswerFromContext(records, question) {
+  if (!records.length) {
+    return null;
+  }
+
+  const lower = question.toLowerCase();
+
+  const statRecord = records.find((record) => record.source_type === 'stats');
+  if (statRecord) {
+    return statRecord.content;
+  }
+
+  const summaryRecord = records.find((record) => record.external_id === 'summary_overall');
+  if (summaryRecord && /\b(how many|number|count|total|student)\b/i.test(lower)) {
+    return summaryRecord.content;
+  }
+
+  const students = records.filter((record) => record.adm_no && record.name);
+
+  if (/struck off/i.test(lower)) {
+    const lines = students.slice(0, 20).map((record) => `- ${formatStudentSummary(record)}`);
+    return `Struck off students found in records (${students.length} total):\n${lines.join('\n')}`;
+  }
+
+  if (/defaulter|balance|remaining|outstanding/i.test(lower)) {
+    const defaulters = students.filter((record) => record.source_type === 'student_defaulter' || /defaulter|BAL/i.test(record.content));
+    const lines = (defaulters.length ? defaulters : students).slice(0, 20).map((record) => `- ${formatStudentSummary(record)}`);
+    return `Students with balance/defaulter records (${lines.length} shown):\n${lines.join('\n')}`;
+  }
+
+  if (/fee history|payment history/i.test(lower) && students.length === 1) {
+    return students[0].content;
+  }
+
+  if (students.length === 1) {
+    return students[0].content;
+  }
+
+  if (students.length > 1) {
+    const lines = students.slice(0, 12).map((record) => `- ${formatStudentSummary(record)}`);
+    return `Multiple matching students were found:\n${lines.join('\n')}`;
+  }
+
+  const summary = records.find((record) => record.source_type === 'summary');
+  if (summary) {
+    return summary.content;
+  }
+
+  return records[0]?.content || null;
 }
 
 export async function askSchoolAssistant(question) {
@@ -69,18 +146,41 @@ export async function askSchoolAssistant(question) {
     throw new Error('Question is required.');
   }
 
-  const relevantData = await searchSchoolData(question.trim());
-  const prompt = buildPrompt(question.trim(), relevantData);
-  const rawResponse = await createGroqChatResponse({
-    system: 'You are a careful school records assistant. You only answer from retrieved records and return JSON.',
-    user: prompt
-  });
-  const parsed = parseJsonFromText(rawResponse);
+  const trimmedQuestion = question.trim();
+  const relevantData = await searchSchoolData(trimmedQuestion);
 
-  if (!parsed?.answer) {
+  if (!relevantData.length) {
     return {
       answer: 'I could not find this information in the school records.',
-      sources: buildSources(relevantData, [])
+      sources: []
+    };
+  }
+
+  const { records, note } = trimRecordsForPrompt(trimmedQuestion, relevantData);
+  const prompt = buildPrompt(trimmedQuestion, records, note);
+
+  let parsed = null;
+
+  try {
+    const rawResponse = await createGroqChatResponse({
+      system:
+        'You are an expert school records analyst. Use only provided context. Return valid JSON with a detailed answer field.',
+      user: prompt
+    });
+    parsed = parseJsonFromText(rawResponse);
+  } catch (error) {
+    const fallback = fallbackAnswerFromContext(relevantData, trimmedQuestion);
+    return {
+      answer: fallback || 'I found matching records but could not generate a full answer right now. Please try again in a few seconds.',
+      sources: buildSources(relevantData, null)
+    };
+  }
+
+  if (!parsed?.answer || /could not find this information/i.test(parsed.answer)) {
+    const fallback = fallbackAnswerFromContext(relevantData, trimmedQuestion);
+    return {
+      answer: fallback || parsed?.answer || relevantData[0].content,
+      sources: buildSources(relevantData, parsed?.sourceIndexes)
     };
   }
 

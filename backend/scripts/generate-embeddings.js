@@ -27,7 +27,7 @@ async function embedBatch(rows) {
     await query(
       `
         UPDATE school_documents
-        SET embedding = $2::vector
+        SET embedding = $2::vector(${env.embeddingDimensions})
         WHERE id = $1
       `,
       [rows[index].id, toPgVector(embeddings[index])]

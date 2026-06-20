@@ -48,10 +48,10 @@ function SourceList({ sources }) {
   return (
     <div className="flex flex-wrap gap-2 pt-3">
       {sources.map((source) => (
-        <Badge key={`${source.source_type}-${source.source_id}`} variant="secondary" className="max-w-full gap-1">
+        <Badge key={`${source.source_type}-${source.source_id}-${source.label}`} variant="secondary" className="max-w-full gap-1">
           <Database data-icon="inline-start" />
           <span className="truncate">
-            {source.adm_no || 'No ADM'} · {source.name || 'Unknown'}
+            {source.label || (source.adm_no ? `${source.adm_no} · ${source.name}` : source.name || 'Record')}
           </span>
         </Badge>
       ))}

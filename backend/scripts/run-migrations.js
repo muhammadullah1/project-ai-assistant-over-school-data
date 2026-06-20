@@ -18,9 +18,11 @@ try {
     ADD COLUMN IF NOT EXISTS search_vector tsvector
   `);
 
+  await pool.query(`DROP INDEX IF EXISTS idx_school_documents_vector`);
+  await pool.query(`ALTER TABLE school_documents DROP COLUMN IF EXISTS embedding`);
   await pool.query(`
     ALTER TABLE school_documents
-    ADD COLUMN IF NOT EXISTS embedding vector(${env.embeddingDimensions})
+    ADD COLUMN embedding vector(${env.embeddingDimensions})
   `);
 
   const indexed = await pool.query(`
