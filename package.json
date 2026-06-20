@@ -13,11 +13,8 @@
     "db:migrate": "node backend/scripts/run-migrations.js",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "import": "node backend/scripts/import-school-data.js",
-    "import:json": "node backend/scripts/import-json-data.js",
-    "embeddings": "node backend/scripts/generate-embeddings.js",
-    "embeddings:json": "node backend/scripts/generate-document-embeddings.js",
-    "test:parser": "node --test backend/utils/schoolDataParser.test.js"
+    "import": "node backend/scripts/import-json-data.js",
+    "embeddings": "node backend/scripts/generate-document-embeddings.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -29,14 +26,11 @@
     "express": "^4.21.2",
     "lucide-react": "^0.468.0",
     "nodemon": "^3.1.7",
-    "ollama": "^0.5.11",
-    "openai": "^4.77.0",
     "pg": "^8.13.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.5",
-    "tailwindcss-animate": "^1.0.7",
-    "xlsx": "^0.18.5"
+    "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
     "autoprefixer": "^10.4.20",

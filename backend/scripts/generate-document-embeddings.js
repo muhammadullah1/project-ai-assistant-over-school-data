@@ -49,6 +49,15 @@ try {
   }
 
   console.table({ embedded: processed });
+
+  if (processed > 0) {
+    await query(`
+      CREATE INDEX IF NOT EXISTS idx_school_documents_vector
+      ON school_documents USING ivfflat (embedding vector_cosine_ops)
+      WITH (lists = 100)
+    `);
+    console.log('Vector search index is ready.');
+  }
 } finally {
   await pool.end();
 }

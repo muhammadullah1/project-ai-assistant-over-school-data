@@ -1,5 +1,3 @@
-import ollama from 'ollama';
-import { env } from '../config/env.js';
 import { searchSchoolData } from './ragService.js';
 import { createXaiResponse, parseJsonFromText } from './xaiClient.js';
 
@@ -40,35 +38,6 @@ ${question}
 `.trim();
 }
 
-async function callXai(prompt) {
-  return createXaiResponse({
-    system: 'You are a careful school records assistant. You only answer from retrieved records and return JSON.',
-    user: prompt,
-    store: false
-  });
-}
-
-async function callOllama(prompt) {
-  const response = await ollama.chat({
-    model: env.ollamaModel,
-    messages: [
-      {
-        role: 'system',
-        content: 'You are a careful school records assistant. You only answer from retrieved records and return JSON.'
-      },
-      {
-        role: 'user',
-        content: prompt
-      }
-    ],
-    options: {
-      temperature: 0
-    }
-  });
-
-  return response.message.content;
-}
-
 function buildSources(records, sourceIndexes) {
   const selected = new Set(
     Array.isArray(sourceIndexes)
@@ -102,7 +71,11 @@ export async function askSchoolAssistant(question) {
 
   const relevantData = await searchSchoolData(question.trim());
   const prompt = buildPrompt(question.trim(), relevantData);
-  const rawResponse = env.aiProvider === 'ollama' ? await callOllama(prompt) : await callXai(prompt);
+  const rawResponse = await createXaiResponse({
+    system: 'You are a careful school records assistant. You only answer from retrieved records and return JSON.',
+    user: prompt,
+    store: false
+  });
   const parsed = parseJsonFromText(rawResponse);
 
   if (!parsed?.answer) {
