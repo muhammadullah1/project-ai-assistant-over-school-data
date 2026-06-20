@@ -35,7 +35,8 @@ async function importJsonDocuments(filePath) {
           ON CONFLICT (external_id) DO UPDATE SET
             content = EXCLUDED.content,
             metadata = EXCLUDED.metadata,
-            search_vector = to_tsvector('english', EXCLUDED.content)
+            search_vector = to_tsvector('english', EXCLUDED.content),
+            embedding = NULL
         `,
         [document.id, document.text, JSON.stringify(document.metadata || {})]
       );

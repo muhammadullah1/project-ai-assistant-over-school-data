@@ -54,8 +54,10 @@ CLIENT_ORIGIN=http://localhost:5173
 | `DATABASE_URL` | Docker Postgres on port **5433** |
 | `GROQ_API_KEY` | Groq API key for chat answers |
 | `GROQ_CHAT_MODEL` | Llama model for answers |
+| `EMBEDDING_MODEL` | Local embedding model (default: Xenova/all-MiniLM-L6-v2) |
+| `EMBEDDING_DIMENSIONS` | Vector size for pgvector (default: 384) |
 
-Get a free Groq key at [console.groq.com/keys](https://console.groq.com/keys).
+Get a free Groq key at [console.groq.com/keys](https://console.groq.com/keys). Embeddings run **locally** — no extra API key needed.
 
 ### Step 3 — Start Postgres (Docker)
 
@@ -91,7 +93,15 @@ npm run import
 
 Loads `data/school_data.json` into the `school_documents` table (~2,347 records).
 
-No embeddings step is required — search uses PostgreSQL full-text search.
+### Step 6 — Generate embeddings (required)
+
+Builds vector index for semantic search using a **local** embedding model:
+
+```bash
+npm run embeddings
+```
+
+First run downloads the model (~25MB) and processes all documents. May take 5–15 minutes.
 
 ---
 
@@ -145,6 +155,7 @@ docker compose -p school_rag down
 | `npm run db:down` | Stop Docker Postgres |
 | `npm run db:migrate` | Apply database schema + build search index |
 | `npm run import` | Import `data/school_data.json` |
+| `npm run embeddings` | Generate pgvector embeddings (local model) |
 | `npm run build` | Production frontend build |
 | `npm run preview` | Preview production build |
 
@@ -157,14 +168,17 @@ User question
     ↓
 Frontend (React) → POST /api/chat
     ↓
-PostgreSQL full-text search on school_documents
+Embed question (local model)
+    ↓
+pgvector cosine search on school_documents
     ↓
 Top matching records sent to Groq (Llama)
     ↓
 JSON answer + sources returned to UI
 ```
 
-- **Search**: PostgreSQL `tsvector` (no embedding API needed)
+- **Embeddings**: Local Transformers.js model (free)
+- **Vector DB**: pgvector in PostgreSQL
 - **Chat**: Groq API (`llama-3.3-70b-versatile`)
 
 ---
@@ -179,11 +193,12 @@ JSON answer + sources returned to UI
 
 ### Chat returns empty or wrong results
 
-Rebuild the search index:
+Rebuild vectors:
 
 ```bash
 npm run db:migrate
 npm run import
+npm run embeddings
 ```
 
 ### Database connection failed
@@ -219,6 +234,7 @@ docker compose -p school_rag down -v   # removes DB volume
 docker compose -p school_rag up -d
 npm run db:migrate
 npm run import
+npm run embeddings
 ```
 
 ---
@@ -232,6 +248,7 @@ npm install
 docker compose -p school_rag up -d
 npm run db:migrate
 npm run import
+npm run embeddings
 npm run dev
 ```
 
