@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 42 31% 96%;
+  --foreground: 205 34% 13%;
+  --card: 40 38% 99%;
+  --card-foreground: 205 34% 13%;
+  --popover: 40 38% 99%;
+  --popover-foreground: 205 34% 13%;
+  --primary: 177 59% 22%;
+  --primary-foreground: 45 55% 96%;
+  --secondary: 17 52% 89%;
+  --secondary-foreground: 204 36% 18%;
+  --muted: 44 24% 90%;
+  --muted-foreground: 204 15% 38%;
+  --accent: 205 34% 88%;
+  --accent-foreground: 205 34% 15%;
+  --destructive: 3 62% 42%;
+  --destructive-foreground: 45 55% 96%;
+  --border: 36 20% 79%;
+  --input: 36 20% 79%;
+  --ring: 177 59% 28%;
+  --radius: 0.5rem;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  font-family: Avenir Next, Segoe UI, sans-serif;
+  background: hsl(var(--background));
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.record-grid {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  opacity: 0.55;
+  background-image:
+    linear-gradient(hsl(177 24% 52% / 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(177 24% 52% / 0.12) 1px, transparent 1px),
+    radial-gradient(circle at 12% 10%, hsl(17 52% 72% / 0.28), transparent 28rem),
+    radial-gradient(circle at 90% 18%, hsl(205 34% 70% / 0.22), transparent 24rem);
+  background-size: 44px 44px, 44px 44px, auto, auto;
+}
