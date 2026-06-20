@@ -1,5 +1,5 @@
 import { searchSchoolData } from './ragService.js';
-import { createXaiResponse, parseJsonFromText } from './xaiClient.js';
+import { createGroqChatResponse, parseJsonFromText } from './groqClient.js';
 
 function buildPrompt(question, records) {
   const context = records
@@ -71,10 +71,9 @@ export async function askSchoolAssistant(question) {
 
   const relevantData = await searchSchoolData(question.trim());
   const prompt = buildPrompt(question.trim(), relevantData);
-  const rawResponse = await createXaiResponse({
+  const rawResponse = await createGroqChatResponse({
     system: 'You are a careful school records assistant. You only answer from retrieved records and return JSON.',
-    user: prompt,
-    store: false
+    user: prompt
   });
   const parsed = parseJsonFromText(rawResponse);
 

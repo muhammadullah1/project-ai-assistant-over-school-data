@@ -1,11 +1,9 @@
-CREATE EXTENSION IF NOT EXISTS vector;
-
 CREATE TABLE IF NOT EXISTS school_documents (
   id SERIAL PRIMARY KEY,
   external_id TEXT UNIQUE NOT NULL,
   content TEXT NOT NULL,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-  embedding vector(1024),
+  search_vector tsvector,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

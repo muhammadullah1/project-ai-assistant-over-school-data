@@ -30,12 +30,12 @@ async function importJsonDocuments(filePath) {
 
       await client.query(
         `
-          INSERT INTO school_documents (external_id, content, metadata)
-          VALUES ($1, $2, $3::jsonb)
+          INSERT INTO school_documents (external_id, content, metadata, search_vector)
+          VALUES ($1, $2, $3::jsonb, to_tsvector('english', $2))
           ON CONFLICT (external_id) DO UPDATE SET
             content = EXCLUDED.content,
             metadata = EXCLUDED.metadata,
-            embedding = NULL
+            search_vector = to_tsvector('english', EXCLUDED.content)
         `,
         [document.id, document.text, JSON.stringify(document.metadata || {})]
       );

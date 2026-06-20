@@ -13,8 +13,7 @@
     "db:migrate": "node backend/scripts/run-migrations.js",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "import": "node backend/scripts/import-json-data.js",
-    "embeddings": "node backend/scripts/generate-document-embeddings.js"
+    "import": "node backend/scripts/import-json-data.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",

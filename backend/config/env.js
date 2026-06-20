@@ -5,10 +5,8 @@ dotenv.config();
 export const env = {
   port: Number(process.env.PORT || 4000),
   databaseUrl: process.env.DATABASE_URL,
-  xaiApiKey: process.env.XAI_API_KEY,
-  xaiChatModel: process.env.XAI_CHAT_MODEL || 'grok-4.3',
-  xaiEmbeddingModel: process.env.XAI_EMBEDDING_MODEL || 'grok-embedding-small',
-  embeddingDimensions: Number(process.env.EMBEDDING_DIMENSIONS || 1024),
+  groqApiKey: process.env.GROQ_API_KEY,
+  groqChatModel: process.env.GROQ_CHAT_MODEL || 'llama-3.3-70b-versatile',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173'
 };
 
