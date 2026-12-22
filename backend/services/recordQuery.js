@@ -136,3 +136,32 @@ export function parseQuestion(question) {
     count,
   };
 }
+
+// Resolve short follow-ups only against the preceding roster in this conversation.
+export function rosterRequest(question, previous) {
+  const text = question
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  const details =
+    /^(?:(?:i|ask|asked|for|want|need|please|show|give|me|their|the|all|of|them|students?|with|full|complete|more|can|you) )*(?:details?|profiles?|information|info)(?: (?:please|for|of|all|them|these|students?))*$/.test(
+      text,
+    );
+  const nav = text.match(
+    /^(next|previous|more)(?: page| students)?$|^page (\d+)$/,
+  );
+  if (
+    details &&
+    /\bstudents?\b/.test(text) &&
+    !/\b(these|those|their)\b/.test(text)
+  )
+    return { question, page: 1 };
+  if (!details && !nav) return { question, page: 1 };
+  if (!previous) return null;
+  const page = details
+    ? previous.page
+    : nav[2]
+      ? Number(nav[2])
+      : previous.page + (nav[1] === 'previous' ? -1 : 1);
+  return { ...previous, page, detailed: details || previous.detailed };
+}

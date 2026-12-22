@@ -1,3 +1,4 @@
+import {interpret} from './intent.js';
 import {correctQuestion} from './correction.js';
 import {recordsAnswer} from './records.js';
 import {env} from '../config/env.js';
@@ -144,16 +145,25 @@ function fallbackAnswerFromContext(records, question) {
   return records[0]?.content || null;
 }
 
-export async function askSchoolAssistant(question, updates, roster) {
+export async function askSchoolAssistant(question, updates, roster, previous) {
   if (!question || !question.trim()) {
     throw new Error('Question is required.');
   }
 
   updates?.status('Reading your question');
   const original = question.trim();
-  const trimmedQuestion = correctQuestion(original);
+  const corrected = correctQuestion(original);
+  const demo = new URL(env.databaseUrl).pathname === '/school_demo';
+  const intent = demo ? await interpret(corrected, previous, updates, roster) : undefined;
+  if (intent?.answer) return {...intent,engine:'local model'};
+  const trimmedQuestion = intent?.query || corrected;
   if (original !== trimmedQuestion) updates?.correction(trimmedQuestion);
   const result = await answerQuestion(trimmedQuestion, updates, roster);
+  if(demo){
+    result.engine=intent?'local model':intent===null?'model offline':'direct lookup';
+    if (result.sources.length) result.previous=result.roster?.question || trimmedQuestion;
+    else if(previous) result.previous=previous;
+  }
   if(trimmedQuestion!==original)result.interpretedAs=trimmedQuestion;
   return result;
 }

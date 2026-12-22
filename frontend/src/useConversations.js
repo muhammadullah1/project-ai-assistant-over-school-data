@@ -67,6 +67,7 @@ export function useConversations() {
         controller.signal,
         update,
         history.at(-1)?.roster,
+        history.at(-1)?.previous,
       );
       update({ ...reply, pending: false });
     } catch {

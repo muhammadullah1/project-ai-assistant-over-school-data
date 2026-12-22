@@ -34,6 +34,47 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port);
   const btn = (name) => page.getByRole('button', { name, exact: true });
   const field = page.getByRole('textbox', { name: 'Question' });
+  await page.evaluate(() => {
+    window.sessions = [];
+    window.SpeechRecognition = class {
+      start() {
+        window.sessions.push(this);
+      }
+      emit(...texts) {
+        this.onresult({ results: texts.map((transcript) => [{ transcript }]) });
+      }
+      stop() {
+        this.emit('in class 10F');
+        this.onend();
+      }
+      abort() {}
+    };
+  });
+  await field.fill('Show');
+  await btn('Dictate question').click();
+  await page.evaluate(() => {
+    const mic = window.sessions[0];
+    if (!mic.continuous) throw Error('Single phrase mode');
+    mic.emit('the top');
+    mic.emit('the top ten', 'students with high');
+    mic.emit('the top ten', 'students with high dues');
+    mic.onend();
+  });
+  await page.waitForFunction(() => window.sessions.length === 2);
+  await page.evaluate(() => window.sessions[1].emit('in class ten'));
+  await btn('Stop listening').click();
+  await btn('Dictate question').waitFor();
+  assert.equal(
+    await field.inputValue(),
+    'Show the top ten students with high dues in class 10F',
+  );
+  await btn('Dictate question').click();
+  await field.fill('My edit');
+  await page.evaluate(() => window.sessions[2].emit('late event'));
+  assert.equal(await field.inputValue(), 'My edit');
+  console.log(
+    'Continuous speech, pause recovery, final correction and manual edits passed',
+  );
   await field.fill('Who are the fee defaulters in class 10F?');
   await field.press('Enter');
   await page.getByText('Checking the fee ledger').waitFor();

@@ -1,11 +1,5 @@
 import type { Ref } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { blue, ink, muted } from "../theme/colors";
 import { maxQuestionLength } from "../config/assistant";
@@ -17,6 +11,8 @@ interface Props {
   pending: boolean;
   onChange: (value: string) => void;
   onSend: () => void;
+  onStop: () => void;
+  onVoice?: () => void;
 }
 
 export function QuestionInput({
@@ -26,35 +22,65 @@ export function QuestionInput({
   pending,
   onChange,
   onSend,
+  onStop,
+  onVoice,
 }: Props) {
-  const disabled = busy || !draft.trim();
+  const disabled = !pending && (busy || !draft.trim());
   return (
     <View style={s.composer}>
       <TextInput
         ref={input}
         style={s.input}
         accessibilityLabel="Question"
-        placeholder="Type your question…"
+        placeholder="Ask about school records…"
         placeholderTextColor={muted}
         maxLength={maxQuestionLength}
-        editable={!busy}
+        editable={!busy || pending}
         multiline
         value={draft}
         onChangeText={onChange}
       />
+      {onVoice && !pending && (
+        <Pressable
+          disabled={busy}
+          onPress={onVoice}
+          accessibilityLabel="Tap to speak"
+          accessibilityRole="button"
+          style={{ padding: 10 }}
+        >
+          <Svg
+            width={24}
+            height={24}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={blue}
+            strokeWidth={2}
+            strokeLinecap="round"
+          >
+            <Path d="M9 5a3 3 0 016 0v7a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v4M9 22h6" />
+          </Svg>
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Send question"
+        accessibilityLabel={pending ? "Stop answer" : "Send question"}
         disabled={disabled}
         style={({ pressed }) => [
           s.send,
           disabled && { backgroundColor: "#a39ee1" },
           pressed && { opacity: 0.7 },
         ]}
-        onPress={onSend}
+        onPress={pending ? onStop : onSend}
       >
         {pending ? (
-          <ActivityIndicator color="white" />
+          <View
+            style={{
+              width: 16,
+              height: 16,
+              borderRadius: 3,
+              backgroundColor: "white",
+            }}
+          />
         ) : (
           <Svg width={24} height={24} viewBox="0 0 24 24">
             <Path

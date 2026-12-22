@@ -21,7 +21,11 @@
     "demo:test": "node backend/demo/launch.js test",
     "test:voice": "node backend/demo/voice-test.js",
     "demo:test:web": "npm run build && node backend/demo/launch.js ui-test",
-    "test:stream": "node --test backend/demo/stream-test.js"
+    "test:stream": "node --test backend/demo/stream-test.js",
+    "model:up": "docker compose -p classroom-ai -f compose.model.yaml up -d && docker compose -p classroom-ai -f compose.model.yaml exec -T school-model ollama pull qwen2.5:3b",
+    "model:stop": "docker compose -p classroom-ai -f compose.model.yaml stop",
+    "test:intent": "node --test backend/demo/model-test.js",
+    "demo:test:model": "node backend/demo/launch.js model-test"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

@@ -19,15 +19,61 @@ export function useSpeech(
   const [voice, setVoice] = useState<Phase>("idle");
   const phase = useRef<Phase>("idle");
   const request = useRef<AbortController | null>(null);
+  const discard = useRef(false);
+  const transcript = useRef(onTranscript);
+  useEffect(() => {
+    transcript.current = onTranscript;
+  }, [onTranscript]);
   const mounted = useRef(true);
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY, (event) => {
-    if (phase.current !== "listening") return;
-    if (event.hasError || event.mediaServicesDidReset) {
-      void finish(null);
-    } else if (event.isFinished) {
-      void finish(event.url || recorder.uri);
+  const [meter, setMeter] = useState({ seconds: 0, level: 0 });
+  const recorder = useAudioRecorder(
+    { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true },
+    (event) => {
+      if (phase.current !== "listening") return;
+      if (event.hasError || event.mediaServicesDidReset) {
+        void finish(null);
+      } else if (event.isFinished) {
+        void finish(event.url || recorder.uri);
+      }
+    },
+  );
+  useEffect(() => {
+    if (voice !== "listening") return;
+    const timer = setInterval(() => {
+      if (phase.current !== "listening") return;
+      const { durationMillis, metering } = recorder.getStatus();
+      setMeter({
+        seconds: Math.min(25, Math.floor(durationMillis / 1000)),
+        level: Math.min(1, Math.max(0, ((metering ?? -60) + 60) / 55)),
+      });
+    }, 100);
+    return () => clearInterval(timer);
+  }, [voice, recorder]);
+
+  async function cancel() {
+    if (phase.current === "stopping") {
+      discard.current = true;
+      request.current?.abort();
+      return;
     }
-  });
+    if (phase.current !== "listening") return;
+    transition("stopping");
+    try {
+      await recorder.stop();
+      if (recorder.uri) {
+        const clip = new File(recorder.uri);
+        if (clip.exists) clip.delete();
+      }
+    } catch {
+      setError(
+        "Recording discarded. Check microphone access before trying again.",
+      );
+    } finally {
+      await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      transition("idle");
+    }
+  }
+
   function transition(next: Phase) {
     phase.current = next;
     if (mounted.current) setVoice(next);
@@ -46,7 +92,11 @@ export function useSpeech(
     transition("stopping");
     const controller = new AbortController();
     request.current = controller;
-    const timer = setTimeout(() => controller.abort(), 60000);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 60000);
     let clip: File | undefined;
     try {
       await setAudioModeAsync({ allowsRecording: false });
@@ -55,6 +105,7 @@ export function useSpeech(
         return;
       }
       clip = new File(uri);
+      if (discard.current || controller.signal.aborted) return;
       const response = await fetch(speechUrl, {
         method: "POST",
         headers: { "Content-Type": "audio/mp4" },
@@ -62,14 +113,14 @@ export function useSpeech(
         signal: controller.signal,
       });
       const result = await response.json();
-      if (!mounted.current) return;
+      if (!mounted.current || controller.signal.aborted) return;
       if (!response.ok || !result.text?.trim()) {
         setError(result.error || "No speech detected. Please try again.");
         return;
       }
-      onTranscript(result.text.trim().slice(0, maxQuestionLength));
+      transcript.current(result.text.trim().slice(0, maxQuestionLength));
     } catch {
-      if (mounted.current)
+      if (mounted.current && (!controller.signal.aborted || timedOut))
         setError(
           "Could not transcribe. Check your Wi-Fi and restart Expo and the API, or type below.",
         );
@@ -99,6 +150,8 @@ export function useSpeech(
     if (phase.current !== "idle") return;
     Keyboard.dismiss();
     setError("");
+    discard.current = false;
+    setMeter({ seconds: 0, level: 0 });
     transition("starting");
     try {
       const permission = await requestRecordingPermissionsAsync();
@@ -124,5 +177,5 @@ export function useSpeech(
       );
     }
   }
-  return { voice, microphone, hasSpeech: true };
+  return { voice, microphone, hasSpeech: true, meter, cancel };
 }

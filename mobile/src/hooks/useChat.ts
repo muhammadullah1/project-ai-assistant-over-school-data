@@ -1,67 +1,119 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Keyboard } from "react-native";
 import { requestAnswer, type ChatReply } from "../api/chat";
-import { chatUrl } from "../config/assistant";
 import { timeoutMs } from "../config/api.json";
+interface Turn {
+  key: number;
+  question: string;
+  pending: boolean;
+  status?: string;
+  reply?: ChatReply;
+  error?: string;
+}
+export interface Chat {
+  id: number;
+  turns: Turn[];
+}
 
 export function useChat() {
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [id, setId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
-  const [reply, setReply] = useState<ChatReply | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const roster = useRef<ChatReply["roster"]>(undefined);
-  const current = useRef<AbortController | null>(null);
-
+  const requests = useRef(new Map());
+  const sequence = useRef(0);
+  const thread = chats.find((chat) => chat.id === id);
+  const active = useRef(id);
+  active.current = id;
+  const busy = Boolean(thread?.turns.at(-1)?.pending);
   useEffect(
     () => () => {
-      current.current?.abort();
-      current.current = null;
+      for (const request of requests.current.values()) request.abort();
     },
     [],
   );
 
-  function edit(text: string) {
-    setDraft(text);
-    setReply(null);
-    setError("");
+  function selectChat(key: number | null) {
+    setId(key);
+    setDraft("");
   }
 
-  async function ask(value: string) {
-    const question = value.trim();
-    if (!question || current.current) return;
+  function removeChat(key: number) {
+    requests.current.get(key)?.abort();
+    if (key === id) selectChat(null);
+    setChats((old) => old.filter((chat) => chat.id !== key));
+  }
+
+  async function ask(value: string, retry = false) {
     Keyboard.dismiss();
-    edit(question);
-    setPending(true);
+    const question = value.trim();
+    if (!question || requests.current.has(id)) return;
+    const key = id ?? ++sequence.current;
     const controller = new AbortController();
-    current.current = controller;
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    requests.current.set(key, controller);
+    const previous = thread?.turns || [];
+    const history = retry ? previous.slice(0, -1) : previous;
+    const initial = {
+      question,
+      pending: true,
+      status: "Reading your question",
+      key: ++sequence.current,
+    };
+    setId(key);
+    if (!retry) setDraft("");
+    setChats((old) => [
+      { id: key, turns: [...history, initial] },
+      ...old.filter((c) => c.id !== key),
+    ]);
+    function update(patch: Partial<Turn>) {
+      setChats((old) =>
+        old.map((c) =>
+          c.id === key
+            ? { ...c, turns: [...history, { ...initial, ...patch }] }
+            : c,
+        ),
+      );
+    }
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
     try {
-      const result = await requestAnswer(
-        chatUrl,
+      const reply = await requestAnswer(
         question,
         controller.signal,
-        roster.current,
+        (progress) =>
+          update({
+            status: progress.status,
+            reply: progress.answer ? { ...progress, sources: [] } : undefined,
+          }),
+        history.at(-1)?.reply,
       );
-      if (current.current === controller) {
-        roster.current = result.roster;
-        setReply(result);
-      }
+      update({ reply, pending: false });
     } catch {
-      if (current.current === controller) {
-        setError(
-          controller.signal.aborted
-            ? "The assistant took too long. Try a shorter question."
-            : "No answer received. Check that the school server is running and reachable, then try again.",
-        );
-      }
+      const error = timedOut
+        ? "The request timed out. Try again or narrow the question."
+        : controller.signal.aborted
+          ? "Response stopped."
+          : "No answer received. Check the connection and try again.";
+      update({ pending: false, error });
+      if (!retry && !controller.signal.aborted && active.current === key)
+        setDraft((old) => old || question);
     } finally {
-      clearTimeout(timer);
-      if (current.current === controller) {
-        current.current = null;
-        setPending(false);
-      }
+      clearTimeout(timeout);
+      requests.current.delete(key);
     }
   }
-
-  return { draft, reply, pending, error, setError, edit, ask };
+  return {
+    chats,
+    id,
+    thread,
+    busy,
+    draft,
+    setDraft,
+    selectChat,
+    removeChat,
+    ask,
+    stop: () => requests.current.get(id)?.abort(),
+  };
 }

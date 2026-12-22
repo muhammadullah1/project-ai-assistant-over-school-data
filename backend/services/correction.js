@@ -49,7 +49,32 @@ function nearest(word) {
 export function correctQuestion(input) {
   let question = input.trim();
   if (!finance.test(question) && !context.test(question)) return question;
-  // Correct short payment verbs only in fee phrases, never in a name lookup.
+  if (/\b(?:students?|pupils?|class|fees?)\b/i.test(question)) {
+    question = question
+      .replace(
+        /\b(high(?:est)?|low(?:est)?|maximum|minimum|pending|unpaid|outstanding|remaining|fee)[\s,.:;-]+(?:deals?|dews?|doos|duse|dudes?)\b/gi,
+        '$1 dues',
+      )
+      .replace(
+        /\btop[\s,]+(one|two|three|four|five|six|seven|eight|nine|ten)\b/gi,
+        (_, word) =>
+          'top ' +
+          'zero one two three four five six seven eight nine ten'
+            .split(' ')
+            .indexOf(word.toLowerCase()),
+      );
+    if (finance.test(question)) {
+      question = question
+        .replace(
+          /^(?:(?:can|could|would) you )?(?:(?:give|show|tell) me )?(?:(?:this|that|the|some) )?stuff[\s,.:;-]+(?=top\b|list\b|students?\b)/i,
+          '',
+        )
+        .replace(
+          /\b(top \d+) students? (?:which|who|that) (?:is|are|have|has) (?:the )?(high|highest|low|lowest|maximum|minimum) dues\b/i,
+          '$1 students with $2 dues',
+        );
+    }
+  }
   question = question
     .replace(
       /\b(?:p[a-z]{2,4}|apid)\b(?=\s+(?:(?:all|their|the|his|her|school|in|full)\s+)*(?:fees?|dues?|balances?|full)\b)/gi,
@@ -64,7 +89,6 @@ export function correctQuestion(input) {
       /\b(?:whos|who['’]s|whose)(?=\s+(?:has\s+|have\s+|not\s+)?(?:paid|pay|cleared)\b)/gi,
       'who',
     );
-  // Segmentation and sound-alike errors from dictation.
   question = question
     .replace(/\b(?:stood\s+(?:and|end|ends|ent)|stud\s+ents?)\b/gi, 'students')
     .replace(

@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ArrowUp, Mic, Square } from 'lucide-react';
+import { startDictation } from './dictation';
 export function Composer({ ask, busy, draft, setDraft, stop }) {
   const ref = useRef(null);
   const field = useRef(null);
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState('');
-  useEffect(() => () => ref.current?.abort(), []);
+  useEffect(() => () => ref.current?.cancel(), []);
   useEffect(() => {
     const textarea = field.current;
     textarea.style.height = 'auto';
@@ -23,21 +24,15 @@ export function Composer({ ask, busy, draft, setDraft, stop }) {
       return;
     }
     setNotice('');
-    const mic = (ref.current = new Recognition());
-    mic.lang = 'en-US';
-    mic.interimResults = true;
-    mic.onresult = (e) => setDraft(e.results[0][0].transcript.slice(0, 500));
-    mic.onend = () => setListening(false);
-    mic.onerror = () => {
-      setNotice('Check microphone permission or type your question.');
-      setListening(false);
-    };
-    try {
-      mic.start();
-      setListening(true);
-    } catch {
-      setNotice('Unable to start the microphone.');
+    if (draft.length >= 500) {
+      setNotice('500-character limit reached. Send this part first.');
+      return;
     }
+    setListening(true);
+    ref.current = startDictation(Recognition, draft, setDraft, (message) => {
+      setNotice(message);
+      setListening(false);
+    });
   }
   function submit(e) {
     e.preventDefault();
@@ -58,16 +53,23 @@ export function Composer({ ask, busy, draft, setDraft, stop }) {
             listening ? 'Listening…' : 'Ask about a student, class, or payment…'
           }
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            if (listening) {
+              ref.current?.cancel();
+              setListening(false);
+            }
+            setNotice('');
+            setDraft(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing)
               submit(e);
           }}
         />
         <div className="tools">
-          <span>
+          <span role="status">
             {listening
-              ? 'Listening…'
+              ? 'Listening… Tap stop when done'
               : notice ||
                 (busy ? 'You can type your next question' : 'Enter to send')}
           </span>

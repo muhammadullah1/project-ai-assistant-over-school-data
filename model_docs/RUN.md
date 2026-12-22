@@ -30,10 +30,17 @@ Start Docker Desktop first. From the repository root in terminal 1, run
 
 ```bash
 docker compose -p school_rag up -d --wait postgres
+npm run model:up
 npm run demo
 ```
 
 Open [the web assistant](http://localhost:5174). The header should show 5,200 students. The [overview](http://localhost:5000/api/overview) should report demo true. The demo launcher selects school_demo and disables Groq in its child process without editing .env. Stop any older instance on port 5000 before launching a second one.
+
+### Local language model
+
+The model command launches only Ollama on 127.0.0.1 port 11434 and downloads Qwen 2.5 3B to a Docker volume. It leaves the existing database alone. Run `npm run model:stop` to stop inference. The web and Expo clients both use the backend. They need no Ollama URL or API key.
+
+Use `npm run demo:test:model` for live inference on fictional questions. Use `npm run test:intent` for offline validation. The standard regression suite runs with inference disabled so it can also verify the fallback. Set `SCHOOL_AI=off npm run demo` to deliberately use only direct lookups.
 
 ### First installation on a fresh machine only
 

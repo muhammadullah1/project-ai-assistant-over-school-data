@@ -20,6 +20,8 @@ export const speechLocale =
   process.env.EXPO_PUBLIC_SPEECH_LOCALE?.trim() || "en-US";
 export const examples = [
   "How many students are in class 9S?",
+  "Top 10 students with the highest dues",
+  "List students who paid in full",
   "Who are the fee defaulters in class 10F?",
   "Show fee history of Mahnoor",
   "How many library books can I borrow?",

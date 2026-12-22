@@ -147,6 +147,10 @@ function Turn({ turn, ask, last, busy }) {
                 <span className="cursor" aria-label="Writing answer" />
               ) : (
                 <div className="sources">
+                  {turn.engine === 'local model' && <span>Local AI</span>}
+                  {turn.engine === 'model offline' && (
+                    <span>Model offline · Direct lookup</span>
+                  )}
                   {turn.sources?.length > 0 && (
                     <details>
                       <summary>

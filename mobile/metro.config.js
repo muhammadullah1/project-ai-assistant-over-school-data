@@ -22,19 +22,25 @@ config.server.enhanceMiddleware = (middleware, server) => {
         path: req.url,
         method: "POST",
         headers: {
+          Accept: req.headers.accept || "application/json",
           "Content-Type":
             req.url === api.speechPath ? "audio/mp4" : "application/json",
         },
       },
       (reply) => {
-        res.writeHead(reply.statusCode, { "Content-Type": "application/json" });
+        res.writeHead(reply.statusCode, {
+          "Content-Type": reply.headers["content-type"] || "application/json",
+        });
+        reply.on("error", () => res.destroy());
         reply.pipe(res);
       },
     );
     upstream.on("error", () => {
+      if (res.headersSent || res.destroyed) return res.destroy();
       res.writeHead(502);
       res.end();
     });
+    res.on("close", () => upstream.destroy());
     req.pipe(upstream);
   };
 };

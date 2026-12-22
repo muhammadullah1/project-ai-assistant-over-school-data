@@ -77,5 +77,11 @@ export function useSpeech(
     }
   }
 
-  return { voice, microphone, hasSpeech: Boolean(speech) };
+  return {
+    voice,
+    microphone,
+    hasSpeech: Boolean(speech),
+    meter: undefined as { seconds: number; level: number } | undefined,
+    cancel: () => speech?.abort(),
+  };
 }

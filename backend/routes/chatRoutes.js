@@ -36,12 +36,21 @@ chatRoutes.post('/chat', async (req, res, next) => {
             detailed: context.detailed === true,
           }
         : undefined;
+    const previous =
+      typeof req.body?.previous === 'string' && req.body.previous.length <= 500
+        ? req.body.previous
+        : undefined;
     res.vary('Accept');
     if (req.get('accept')?.includes('application/x-ndjson')) {
-      await streamReply(question, res, roster);
+      await streamReply(question, res, roster, previous);
       return;
     }
-    const result = await askSchoolAssistant(question, undefined, roster);
+    const result = await askSchoolAssistant(
+      question,
+      undefined,
+      roster,
+      previous,
+    );
     res.json(result);
   } catch (error) {
     next(error);

@@ -1,5 +1,11 @@
 import { memo } from "react";
-import { Pressable, StyleSheet, View, Text } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+  Text,
+} from "react-native";
 import Svg, { Path, Rect, Defs, LinearGradient, Stop } from "react-native-svg";
 
 import { blue } from "../theme/colors";
@@ -47,11 +53,15 @@ const Wave = memo(function Wave({ active }: { active: boolean }) {
 
 export function VoiceButton({
   active,
+  level,
+  working,
   label,
   disabled,
   onPress,
 }: {
   active: boolean;
+  level?: number;
+  working: boolean;
   label: string;
   disabled: boolean;
   onPress: () => void;
@@ -60,6 +70,20 @@ export function VoiceButton({
     <View style={{ alignItems: "center" }}>
       <View style={s.stage}>
         <Wave active={active} />
+        {active && level !== undefined && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              width: 130,
+              height: 130,
+              borderRadius: 65,
+              backgroundColor: "#f46d98",
+              opacity: 0.15 + level * 0.25,
+              transform: [{ scale: 1 + level * 0.36 }],
+            }}
+          />
+        )}
         <Pressable
           disabled={disabled}
           accessibilityRole="button"
@@ -71,24 +95,28 @@ export function VoiceButton({
             { opacity: pressed || disabled ? 0.65 : 1 },
           ]}
         >
-          <Svg
-            width={46}
-            height={46}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="white"
-            strokeWidth={1.7}
-            strokeLinecap="round"
-          >
-            {active ? (
-              <Rect x="5" y="5" width="14" height="14" rx="3" fill="white" />
-            ) : (
-              <>
-                <Rect x="9" y="2" width="6" height="13" rx="3" />
-                <Path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6" />
-              </>
-            )}
-          </Svg>
+          {working ? (
+            <ActivityIndicator size="large" color="white" />
+          ) : (
+            <Svg
+              width={46}
+              height={46}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth={1.7}
+              strokeLinecap="round"
+            >
+              {active ? (
+                <Rect x="5" y="5" width="14" height="14" rx="3" fill="white" />
+              ) : (
+                <>
+                  <Rect x="9" y="2" width="6" height="13" rx="3" />
+                  <Path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6" />
+                </>
+              )}
+            </Svg>
+          )}
         </Pressable>
       </View>
       <Text

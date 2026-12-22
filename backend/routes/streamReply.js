@@ -1,8 +1,7 @@
 import { once } from 'node:events';
 import { askSchoolAssistant } from '../services/chatService.js';
 
-// NDJSON keeps each progress update, answer fragment and source list independently readable.
-export async function streamReply(question, res, roster) {
+export async function streamReply(question, res, roster, previous) {
   const controller = new AbortController();
   const { signal } = controller;
   res.once('close', () => controller.abort());
@@ -30,9 +29,9 @@ export async function streamReply(question, res, roster) {
         },
       },
       roster,
+      previous,
     );
     signal.throwIfAborted();
-    // Structured answers are computed together. Preserve complete amounts and rows.
     if (!streamed) {
       const lines = result.answer.split('\n');
       for (const [index, line] of lines.entries()) {
@@ -41,11 +40,12 @@ export async function streamReply(question, res, roster) {
         }
       }
     }
-    // A model response may be replaced by the validated retrieval fallback.
     send({
       type: 'done',
       sources: result.sources,
       roster: result.roster,
+      previous: result.previous,
+      engine: result.engine,
       suggestion: result.suggestion,
       replacement:
         streamed && streamed !== result.answer ? result.answer : undefined,

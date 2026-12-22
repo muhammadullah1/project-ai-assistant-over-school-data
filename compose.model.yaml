@@ -1,0 +1,9 @@
+services:
+  school-model:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - school_models:/root/.ollama
+volumes:
+  school_models:

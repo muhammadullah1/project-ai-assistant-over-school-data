@@ -58,6 +58,25 @@ try {
     /Guardian /,
   );
   console.log('Register pagination, filters and follow-ups passed');
+  const spoken = await register(
+    'can you give me this stuff, top 10 student which is high, deals.',
+  );
+  assert.match(spoken.answer, /^Highest unpaid balances/);
+  const leaders = data
+    .filter((r) => r.balance > 0)
+    .sort((a, b) => b.balance - a.balance || a.adm_num.localeCompare(b.adm_num))
+    .slice(0, 10);
+  assert.deepEqual(
+    spoken.answer.match(/AZ\d{5}/g),
+    leaders.map((r) => r.adm_num),
+  );
+  assert.match(spoken.interpretedAs, /top 10 students with high dues/i);
+  const ten = await register(
+    'top ten students with highest deals in class 10F',
+  );
+  assert.equal(ten.answer.match(/AZ\d{5}/g).length, 10);
+  assert.match(ten.answer, /Highest unpaid balances in 10F/);
+  console.log('Spoken rankings passed');
   const paidQuestion = 'list of studnet whos piad their dues';
   const paidList = await register(paidQuestion);
   assert.equal(paidList.interpretedAs, 'list of student who paid their dues');

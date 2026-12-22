@@ -52,6 +52,8 @@ test("review a spoken question and display the answer and sources", async (t) =>
     };
   });
   await page.goto(origin);
+  if (process.env.LAYOUT_CHECK)
+    await page.screenshot({ path: "/private/tmp/classroom-mobile-home.png" });
   const button = (name) => page.getByRole("button", { name });
   const input = page.getByRole("textbox");
   const send = button("Send question");
@@ -68,13 +70,64 @@ test("review a spoken question and display the answer and sources", async (t) =>
   assert.deepEqual(reply.request().postDataJSON(), {
     question: "How many students are in class 9S?",
   });
-  const { answer } = await reply.json();
+  const answer = reply.headers()["content-type"]?.includes("ndjson")
+    ? (await reply.text())
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .filter((event) => event.type === "row" || event.type === "delta")
+        .map((event) => event.text)
+        .join("")
+    : (await reply.json()).answer;
   assert.ok(answer.trim());
   await page.getByText(answer, { exact: true }).first().waitFor();
 
   if (!live) {
+    await button("Sources").click();
     await page.getByText("Class register").waitFor();
     await page.getByText("Attendance report").waitFor();
+    if (process.env.LAYOUT_CHECK)
+      await page.screenshot({ path: "/private/tmp/classroom-mobile-chat.png" });
+    await button("New chat").click();
+    const requests = [];
+    await page.route("**/api/chat", (route) => {
+      const data = route.request().postDataJSON();
+      requests.push(data);
+      return route.fulfill({
+        contentType: "application/x-ndjson",
+        body:
+          [
+            { type: "status", message: "Reading" },
+            { type: "row", text: "Result for " + data.question },
+            { type: "done", sources: [], previous: data.question },
+          ]
+            .map((event) => JSON.stringify(event))
+            .join("\n") + "\n",
+      });
+    });
+    async function ask(text) {
+      await input.fill(text);
+      await send.click();
+      await page.getByText("Result for " + text, { exact: true }).waitFor();
+      await button("Regenerate answer").waitFor();
+    }
+    await ask("First thread");
+    await button("New chat").click();
+    await ask("Second thread");
+    await button("Recent chats").click();
+    await page.getByPlaceholder("Search chats").fill("First");
+    await button("First thread").click();
+    await ask("Continue here");
+    assert.equal(requests[1].previous, undefined);
+    assert.equal(requests[2].previous, "First thread");
+    await button("New chat").click();
+    await button("Recent chats").click();
+    await page
+      .getByRole("button", {
+        name: "How many students are in class 9S?",
+        exact: true,
+      })
+      .click();
   }
   await button("Ask another question").click();
   assert.equal(await input.inputValue(), "");

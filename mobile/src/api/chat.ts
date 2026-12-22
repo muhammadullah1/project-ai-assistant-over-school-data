@@ -1,6 +1,11 @@
+import { fetch } from "expo/fetch";
+import { streamAnswer, type Progress } from "../../shared/streamAnswer";
+import { chatUrl } from "../config/assistant";
 export interface ChatReply {
   roster?: { question: string; page: number; pages: number; detailed: boolean };
   answer: string;
+  previous?: string;
+  engine?: string;
   interpretedAs?: string;
   suggestion?: string;
   sources: string[];
@@ -25,42 +30,19 @@ function sourceLabel(source: unknown): string {
 }
 
 export async function requestAnswer(
-  url: string,
   question: string,
   signal: AbortSignal,
-  roster?: ChatReply["roster"],
+  update: (progress: Progress) => void,
+  last?: ChatReply,
 ): Promise<ChatReply> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, roster }),
+  const reply = await streamAnswer(
+    question,
     signal,
-  });
-  if (!response.ok) throw new Error(`Chat request failed (${response.status})`);
-  const data: unknown = await response.json();
-  if (
-    !data ||
-    typeof data !== "object" ||
-    !("answer" in data) ||
-    typeof data.answer !== "string" ||
-    !data.answer.trim()
-  ) {
-    throw new Error("Missing answer");
-  }
-  return {
-    roster: "roster" in data ? (data.roster as ChatReply["roster"]) : undefined,
-    answer: data.answer.trim(),
-    interpretedAs:
-      "interpretedAs" in data && typeof data.interpretedAs === "string"
-        ? data.interpretedAs
-        : undefined,
-    suggestion:
-      "suggestion" in data && typeof data.suggestion === "string"
-        ? data.suggestion
-        : undefined,
-    sources:
-      "sources" in data && Array.isArray(data.sources)
-        ? data.sources.map(sourceLabel)
-        : [],
-  };
+    update,
+    last?.roster,
+    last?.previous,
+    chatUrl,
+    fetch,
+  );
+  return { ...reply, sources: (reply.sources || []).map(sourceLabel) };
 }
