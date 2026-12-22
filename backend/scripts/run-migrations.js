@@ -18,12 +18,17 @@ try {
     ADD COLUMN IF NOT EXISTS search_vector tsvector
   `);
 
-  await pool.query(`DROP INDEX IF EXISTS idx_school_documents_vector`);
-  await pool.query(`ALTER TABLE school_documents DROP COLUMN IF EXISTS embedding`);
   await pool.query(`
     ALTER TABLE school_documents
-    ADD COLUMN embedding vector(${env.embeddingDimensions})
+    ADD COLUMN IF NOT EXISTS embedding vector(${env.embeddingDimensions})
   `);
+  const { rows: [column] } = await pool.query(`
+    SELECT atttypmod AS dimensions FROM pg_attribute
+    WHERE attrelid = 'school_documents'::regclass AND attname = 'embedding' AND NOT attisdropped
+  `);
+  if (column.dimensions !== env.embeddingDimensions) {
+    throw new Error(`Stored vector width is ${column.dimensions}, configured width is ${env.embeddingDimensions}. Existing embeddings were preserved.`);
+  }
 
   const indexed = await pool.query(`
     UPDATE school_documents

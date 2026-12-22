@@ -1,73 +1,7 @@
-# AI Assistant Over School Data Using RAG
+# School Records Assistant
 
-This project implements a Retrieval Augmented Generation assistant over school Excel data.
+With the populated local demo database running, use `npm run demo` and in a second terminal `cd mobile && npx expo start --go --clear --port 8082`. See the guide for initial setup.
 
-It does not train or fine-tune a model. Excel sheets are normalized into PostgreSQL, embedded with OpenAI embeddings, stored in pgvector, retrieved by vector similarity, and sent as context to GPT or a local Ollama model.
+[Run the web app, backend and mobile client](model_docs/RUN.md) · [How retrieval works](model_docs/HOW_IT_WORKS.md) · [Fictional sample records](model_docs/demo.json)
 
-## Setup
-
-1. Install PostgreSQL and pgvector.
-2. Create a database:
-
-```bash
-createdb school_rag
-```
-
-3. Copy environment variables:
-
-```bash
-cp .env.example .env
-```
-
-4. Install dependencies:
-
-```bash
-npm install
-```
-
-5. Run migrations:
-
-```bash
-npm run db:migrate
-```
-
-6. Import an Excel workbook:
-
-```bash
-npm run import -- ./path/to/school-data.xlsx
-```
-
-7. Generate embeddings:
-
-```bash
-npm run embeddings
-```
-
-8. Start the app:
-
-```bash
-npm run dev
-```
-
-Backend: `http://localhost:4000`
-
-Frontend: `http://localhost:5173`
-
-## Excel Import
-
-The importer detects month columns like `JULY 2023`, `AUG 2023`, and `JAN 2025`.
-
-Supported fee cell parsing:
-
-- `99562` -> paid receipt
-- `BAL500` -> balance 500
-- `STRUCK OFF` -> student status struck off
-- empty -> missing
-
-Worksheets are classified by name:
-
-- current student sheets: names containing `current`
-- alumni sheets: names containing `alumni`
-- defaulter sheets: names containing `defaulter`
-
-If sheet names are different, the importer still attempts to infer columns from headers.
+The app uses PostgreSQL with pgvector, local MiniLM embeddings, Groq chat, Express, React and Expo. Run `npm run db:status` to inspect the configured database. The importer accepts JSON. The original school records and credentials are excluded from Git.

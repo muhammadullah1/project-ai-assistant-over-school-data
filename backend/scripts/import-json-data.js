@@ -36,7 +36,8 @@ async function importJsonDocuments(filePath) {
             content = EXCLUDED.content,
             metadata = EXCLUDED.metadata,
             search_vector = to_tsvector('english', EXCLUDED.content),
-            embedding = NULL
+            embedding = CASE WHEN school_documents.content IS DISTINCT FROM EXCLUDED.content
+                             THEN NULL ELSE school_documents.embedding END
         `,
         [document.id, document.text, JSON.stringify(document.metadata || {})]
       );

@@ -1,0 +1,6 @@
+{
+  "port": 5000,
+  "speechPath": "/api/transcribe",
+  "chatPath": "/api/chat",
+  "timeoutMs": 60000
+}

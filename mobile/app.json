@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Classroom AI",
+    "slug": "classroom-school-assistant",
+    "version": "1.0.0",
+    "ios": {
+      "bundleIdentifier": "com.ragapp.askguide",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Connect to your local question answering server.",
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
+    },
+    "android": { "package": "com.ragapp.askguide" },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Classroom AI to record your question for transcription on your Mac."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Classroom AI to hear your question.",
+          "speechRecognitionPermission": "Allow Classroom AI to turn your speech into text."
+        }
+      ]
+    ]
+  }
+}
