@@ -36,4 +36,4 @@ The React web app and Expo mobile client both send a question to POST /api/chat.
 
 The [chat service](../backend/services/chatService.js) sends the question and selected records to Groq. It can fall back to retrieved text if generation fails. The response contains an answer and source labels. The original JSON is not read on each question.
 
-The included Docker Compose file runs PostgreSQL. This checkout has no Ollama integration. Changing DATABASE_URL changes the database, not the model provider.
+The included Docker Compose file runs PostgreSQL. The separate compose.model.yaml runs Ollama. The school_demo database selects the local demo workflow. Other database names select the retrieval and Groq workflow. See the [architecture guide](ARCHITECTURE.md).

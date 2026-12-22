@@ -73,7 +73,7 @@ Setup generates data/az26.json from the fictional name pools and fee ladder adap
 | Who teaches class 9S? | Saima Bibi, room 196 |
 | How many library books can I borrow? | Two books for 14 days, from the fictional handbook |
 
-Use explicit names, class codes or admission IDs. Chat history is in memory and each question is evaluated independently. Totals use the full matching set. School-wide lists show the first 12 by default. Narrow by class or request the first 50. Ledger dates cover July–December 2026.
+Use explicit names, class codes or admission IDs. Chat history is in memory. Follow-ups can reuse the preceding request and roster page. Totals use the matching set. Many rosters and fee lists use 20 students per page. Ranking and summary previews have separate limits. See [the architecture guide](ARCHITECTURE.md). Ledger dates cover July–December 2026.
 
 ## Mobile on your phone
 
