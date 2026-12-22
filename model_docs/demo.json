@@ -1,0 +1,19 @@
+{
+  "documents": [
+    {
+      "id": "demo_current_001",
+      "text": "Fictional record. Mira Example is a current student in class 9S. Admission DEMO001. All fees are paid.",
+      "metadata": {"doc_type":"student_current","name":"Mira Example","class":"9S","adm_num":"DEMO001"}
+    },
+    {
+      "id": "demo_current_002",
+      "text": "Fictional record. Sami Example is a current student in class 9S. Admission DEMO002. Remaining balance 500 PKR.",
+      "metadata": {"doc_type":"student_current","name":"Sami Example","class":"9S","adm_num":"DEMO002"}
+    },
+    {
+      "id": "demo_defaulter_002",
+      "text": "Fictional fee record. Sami Example in class 9S owes 500 PKR in school fees.",
+      "metadata": {"doc_type":"student_defaulter","name":"Sami Example","class":"9S","adm_num":"DEMO002"}
+    }
+  ]
+}

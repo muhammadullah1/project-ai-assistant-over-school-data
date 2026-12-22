@@ -1,3 +1,7 @@
+import {interpret} from './intent.js';
+import {correctQuestion} from './correction.js';
+import {recordsAnswer} from './records.js';
+import {env} from '../config/env.js';
 import { searchSchoolData } from './ragService.js';
 import { createGroqChatResponse, parseJsonFromText } from './groqClient.js';
 
@@ -141,13 +145,36 @@ function fallbackAnswerFromContext(records, question) {
   return records[0]?.content || null;
 }
 
-export async function askSchoolAssistant(question) {
+export async function askSchoolAssistant(question, updates, roster, previous) {
   if (!question || !question.trim()) {
     throw new Error('Question is required.');
   }
 
-  const trimmedQuestion = question.trim();
+  updates?.status('Reading your question');
+  const original = question.trim();
+  const corrected = correctQuestion(original);
+  const demo = new URL(env.databaseUrl).pathname === '/school_demo';
+  const intent = demo ? await interpret(corrected, previous, updates, roster) : undefined;
+  if (intent?.answer) return {...intent,engine:'local model'};
+  const trimmedQuestion = intent?.query || corrected;
+  if (original !== trimmedQuestion) updates?.correction(trimmedQuestion);
+  const result = await answerQuestion(trimmedQuestion, updates, roster);
+  if(demo){
+    result.engine=intent?'local model':intent===null?'model offline':'direct lookup';
+    if (result.sources.length) result.previous=result.roster?.question || trimmedQuestion;
+    else if(previous) result.previous=previous;
+  }
+  if(trimmedQuestion!==original)result.interpretedAs=trimmedQuestion;
+  return result;
+}
+
+async function answerQuestion(trimmedQuestion, updates, roster) {
+  if (new URL(env.databaseUrl).pathname === '/school_demo') {
+    return recordsAnswer(trimmedQuestion, updates, roster);
+  }
+  updates?.status('Searching school records');
   const relevantData = await searchSchoolData(trimmedQuestion);
+  updates?.signal.throwIfAborted();
 
   if (!relevantData.length) {
     return {
@@ -162,13 +189,17 @@ export async function askSchoolAssistant(question) {
   let parsed = null;
 
   try {
+    updates?.status('Writing an answer from the matching records');
     const rawResponse = await createGroqChatResponse({
+      signal: updates?.signal,
+      onText: updates?.delta,
       system:
         'You are an expert school records analyst. Use only provided context. Return valid JSON with a detailed answer field.',
       user: prompt
     });
     parsed = parseJsonFromText(rawResponse);
   } catch (error) {
+    updates?.signal.throwIfAborted();
     const fallback = fallbackAnswerFromContext(relevantData, trimmedQuestion);
     return {
       answer: fallback || 'I found matching records but could not generate a full answer right now. Please try again in a few seconds.',
@@ -177,6 +208,7 @@ export async function askSchoolAssistant(question) {
   }
 
   if (!parsed?.answer || /could not find this information/i.test(parsed.answer)) {
+    updates?.signal.throwIfAborted();
     const fallback = fallbackAnswerFromContext(relevantData, trimmedQuestion);
     return {
       answer: fallback || parsed?.answer || relevantData[0].content,
